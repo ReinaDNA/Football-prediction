@@ -25,7 +25,26 @@ def calculate_performance(goals,sot,shots):
 
     return performance
 
-# Testing function
-home_performance = calculate_performance(goals=1, sot=4, shots=12)
+def expected_share(attack_elo, opponent_defence_elo, home=False):
+    home_advantage = H if home else 0
 
-print(home_performance)
+    delta = (
+        attack_elo - opponent_defence_elo + home_advantage
+    )/400
+
+    expected = 1/(1 + 10**(-delta))
+
+    return expected
+
+def actual_share(performance):
+    actual = performance / (performance + G_BAR)
+
+    return actual
+
+home_performance = calculate_performance(goals=2, sot=6, shots=15)
+home_expected = expected_share(attack_elo=1600, opponent_defence_elo=1440, home=True)
+home_actual = actual_share(1.8775)
+print("Expected Share: ", home_expected)
+print("Actual Share: ", home_actual)
+
+
