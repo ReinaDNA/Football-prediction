@@ -411,213 +411,213 @@ print(f"Away Win: {away_win:.4%}")
 print("\nTotal:", home_win + draw + away_win)
 
 # # --------- This line onwards is sensitivity analysis -----------------------
-# initial_guesses = [
-#     [0.15, 0.80, 0.25, -0.10],
-#     [0.30, 1.50, 0.20, -0.05],
-#     [0.50, 2.00, 0.30, -0.15]
-# ]
+initial_guesses = [
+    [0.15, 0.80, 0.25, -0.10],
+    [0.30, 1.50, 0.20, -0.05],
+    [0.50, 2.00, 0.30, -0.15]
+]
 
-# for guess in initial_guesses:
+for guess in initial_guesses:
 
-#     test_result = minimize(
-#         negative_log_likelihood,
-#         guess,
-#         args=(rating_history,),
-#         method="Nelder-Mead",
-#         options={"maxiter": 10000}
-#     )
+    test_result = minimize(
+        negative_log_likelihood,
+        guess,
+        args=(rating_history,),
+        method="Nelder-Mead",
+        options={"maxiter": 10000}
+    )
 
-#     print("\nStarting guess:", guess)
-#     print("Success:", test_result.success)
-#     print("Fitted parameters:", test_result.x)
-#     print("Final NLL:", test_result.fun)
-
-
+    print("\nStarting guess:", guess)
+    print("Success:", test_result.success)
+    print("Fitted parameters:", test_result.x)
+    print("Final NLL:", test_result.fun)
 
 
-#     # Analytical verification: rho = 0
-
-# test_rho = 0
-
-# test_scorelines = [
-#     (0, 0),
-#     (0, 1),
-#     (1, 0),
-#     (1, 1),
-#     (2, 1)
-# ]
-
-# print("\nAnalytical Verification (rho = 0)")
-# lambda_home, mu_away = calculate_expected_goals(home_attack=1600, home_defence=1520, away_attack=1480, away_defence=1440)
-# for x, y in test_scorelines:
-
-#     independent = scoreline_probability(
-#         x, y, lambda_home, mu_away
-#     )
-
-#     corrected = corrected_scoreline_probability(
-#         x, y, lambda_home, mu_away, test_rho
-#     )
-
-#     print(
-#         f"{x}-{y}: Independent = {independent:.8f}, "
-#         f"Dixon-Coles = {corrected:.8f}"
-#     )
-#     assert np.isclose(independent, corrected)
-
-# print("\nAnalytical verification passed!")
-
-# # Reusable elo rating simulation function
-# def run_elo_simulation(data, k_value):
-
-#     # Initialise all teams
-#     teams = sorted(
-#         set(data["HomeTeam"]).union(set(data["AwayTeam"]))
-#     )
-
-#     test_ratings = {}
-
-#     for team in teams:
-#         test_ratings[team] = {
-#             "attack": 1500.0,
-#             "defence": 1500.0
-#         }
-
-#     # Process matches chronologically
-#     for _, match in data.iterrows():
-
-#         home_team = match["HomeTeam"]
-#         away_team = match["AwayTeam"]
-
-#         home_attack = test_ratings[home_team]["attack"]
-#         home_defence = test_ratings[home_team]["defence"]
-
-#         away_attack = test_ratings[away_team]["attack"]
-#         away_defence = test_ratings[away_team]["defence"]
-
-#         home_perf = calculate_performance(
-#             match["FTHG"], match["HST"], match["HS"]
-#         )
-
-#         away_perf = calculate_performance(
-#             match["FTAG"], match["AST"], match["AS"]
-#         )
-
-#         home_expected = expected_share(
-#             home_attack, away_defence, home=True
-#         )
-
-#         away_expected = expected_share(
-#             away_attack, home_defence, home=False
-#         )
-
-#         home_actual = actual_share(home_perf)
-#         away_actual = actual_share(away_perf)
-
-#         # Calculate rating adjustments using test K
-#         home_shift = k_value * (home_actual - home_expected)
-#         away_shift = k_value * (away_actual - away_expected)
-
-#         test_ratings[home_team]["attack"] = (
-#             home_attack + home_shift
-#         )
-
-#         test_ratings[away_team]["defence"] = (
-#             away_defence - home_shift
-#         )
-
-#         test_ratings[away_team]["attack"] = (
-#             away_attack + away_shift
-#         )
-
-#         test_ratings[home_team]["defence"] = (
-#             home_defence - away_shift
-#         )
-
-#     return test_ratings
-
-# # Sensitivity analysis for Elo learning rate
-
-# k_values = [10, 20, 30]
-
-# sensitivity_results = {}
-
-# for k_value in k_values:
-
-#     test_ratings = run_elo_simulation(df, k_value)
-
-#     sensitivity_results[k_value] = test_ratings
-
-#     print(f"\nResults for K = {k_value}")
-
-#     for team in ["Arsenal", "Liverpool", "Man City"]:
-#         print(
-#             f"{team}: "
-#             f"Attack = {test_ratings[team]['attack']:.2f}, "
-#             f"Defence = {test_ratings[team]['defence']:.2f}"
-#         )
 
 
-# def test_performance_weights(
-#     goals,
-#     sot,
-#     shots,
-#     w1,
-#     w2,
-#     w3
-# ):
-#     performance = (
-#         w1 * goals
-#         + w2 * (sot * C_SOT)
-#         + w3 * (shots * C_SHOTS)
-#     )
+    # Analytical verification: rho = 0
 
-#     return performance
+test_rho = 0
 
-# # Funnel weight sensitivity analysis
+test_scorelines = [
+    (0, 0),
+    (0, 1),
+    (1, 0),
+    (1, 1),
+    (2, 1)
+]
 
-# weight_combinations = {
-#     "Original": (0.50, 0.35, 0.15),
-#     "Alternative A": (0.60, 0.25, 0.15),
-#     "Alternative B": (0.40, 0.40, 0.20)
-# }
+print("\nAnalytical Verification (rho = 0)")
+lambda_home, mu_away = calculate_expected_goals(home_attack=1600, home_defence=1520, away_attack=1480, away_defence=1440)
+for x, y in test_scorelines:
 
-# print("\nFunnel Weight Sensitivity Analysis")
+    independent = scoreline_probability(
+        x, y, lambda_home, mu_away
+    )
 
-# for name, weights in weight_combinations.items():
+    corrected = corrected_scoreline_probability(
+        x, y, lambda_home, mu_away, test_rho
+    )
 
-#     w1, w2, w3 = weights
+    print(
+        f"{x}-{y}: Independent = {independent:.8f}, "
+        f"Dixon-Coles = {corrected:.8f}"
+    )
+    assert np.isclose(independent, corrected)
 
-#     performance = test_performance_weights(
-#         goals=4,
-#         sot=10,
-#         shots=19,
-#         w1=w1,
-#         w2=w2,
-#         w3=w3
-#     )
+print("\nAnalytical verification passed!")
 
-#     print(f"{name}: {performance:.4f}")
+# Reusable elo rating simulation function
+def run_elo_simulation(data, k_value):
 
-# # Score-grid sensitivity analysis
+    # Initialise all teams
+    teams = sorted(
+        set(data["HomeTeam"]).union(set(data["AwayTeam"]))
+    )
 
-# grid_limits = [6, 8, 12]
+    test_ratings = {}
 
-# for g_max in grid_limits:
+    for team in teams:
+        test_ratings[team] = {
+            "attack": 1500.0,
+            "defence": 1500.0
+        }
 
-#     grid = calculate_score_grid(
-#         lambda_home=2.0544332106438876,
-#         mu_away=1.0725081812542165,
-#         rho=-0.10,
-#         g_max=g_max
-#     )
+    # Process matches chronologically
+    for _, match in data.iterrows():
 
-#     total_probability = np.sum(grid)
+        home_team = match["HomeTeam"]
+        away_team = match["AwayTeam"]
 
-#     print(f"\nGmax = {g_max}")
-#     print("Grid dimensions:", grid.shape)
-#     print("Total probability:", total_probability)
-#     print("Missing probability:", 1 - total_probability)
+        home_attack = test_ratings[home_team]["attack"]
+        home_defence = test_ratings[home_team]["defence"]
+
+        away_attack = test_ratings[away_team]["attack"]
+        away_defence = test_ratings[away_team]["defence"]
+
+        home_perf = calculate_performance(
+            match["FTHG"], match["HST"], match["HS"]
+        )
+
+        away_perf = calculate_performance(
+            match["FTAG"], match["AST"], match["AS"]
+        )
+
+        home_expected = expected_share(
+            home_attack, away_defence, home=True
+        )
+
+        away_expected = expected_share(
+            away_attack, home_defence, home=False
+        )
+
+        home_actual = actual_share(home_perf)
+        away_actual = actual_share(away_perf)
+
+        # Calculate rating adjustments using test K
+        home_shift = k_value * (home_actual - home_expected)
+        away_shift = k_value * (away_actual - away_expected)
+
+        test_ratings[home_team]["attack"] = (
+            home_attack + home_shift
+        )
+
+        test_ratings[away_team]["defence"] = (
+            away_defence - home_shift
+        )
+
+        test_ratings[away_team]["attack"] = (
+            away_attack + away_shift
+        )
+
+        test_ratings[home_team]["defence"] = (
+            home_defence - away_shift
+        )
+
+    return test_ratings
+
+# Sensitivity analysis for Elo learning rate
+
+k_values = [10, 20, 30]
+
+sensitivity_results = {}
+
+for k_value in k_values:
+
+    test_ratings = run_elo_simulation(df, k_value)
+
+    sensitivity_results[k_value] = test_ratings
+
+    print(f"\nResults for K = {k_value}")
+
+    for team in ["Arsenal", "Liverpool", "Man City"]:
+        print(
+            f"{team}: "
+            f"Attack = {test_ratings[team]['attack']:.2f}, "
+            f"Defence = {test_ratings[team]['defence']:.2f}"
+        )
+
+
+def test_performance_weights(
+    goals,
+    sot,
+    shots,
+    w1,
+    w2,
+    w3
+):
+    performance = (
+        w1 * goals
+        + w2 * (sot * C_SOT)
+        + w3 * (shots * C_SHOTS)
+    )
+
+    return performance
+
+# Funnel weight sensitivity analysis
+
+weight_combinations = {
+    "Original": (0.50, 0.35, 0.15),
+    "Alternative A": (0.60, 0.25, 0.15),
+    "Alternative B": (0.40, 0.40, 0.20)
+}
+
+print("\nFunnel Weight Sensitivity Analysis")
+
+for name, weights in weight_combinations.items():
+
+    w1, w2, w3 = weights
+
+    performance = test_performance_weights(
+        goals=4,
+        sot=10,
+        shots=19,
+        w1=w1,
+        w2=w2,
+        w3=w3
+    )
+
+    print(f"{name}: {performance:.4f}")
+
+# Score-grid sensitivity analysis
+
+grid_limits = [6, 8, 12]
+
+for g_max in grid_limits:
+
+    grid = calculate_score_grid(
+        lambda_home=2.0544332106438876,
+        mu_away=1.0725081812542165,
+        rho=-0.10,
+        g_max=g_max
+    )
+
+    total_probability = np.sum(grid)
+
+    print(f"\nGmax = {g_max}")
+    print("Grid dimensions:", grid.shape)
+    print("Total probability:", total_probability)
+    print("Missing probability:", 1 - total_probability)
 
 # ------------ beyond this line is validation part ---------------
 
@@ -983,3 +983,54 @@ comparison = pd.DataFrame({
 
 print("\nModel vs Baseline")
 print(comparison.to_string(index=False))
+
+def predict_match(home_team, away_team):
+
+    # Check whether both teams exist in our ratings
+    if home_team not in ratings:
+        print(f"Error: {home_team} is not in the team ratings.")
+        return None
+
+    if away_team not in ratings:
+        print(f"Error: {away_team} is not in the team ratings.")
+        return None
+
+    if home_team == away_team:
+        print("Error: A team cannot play against itself.")
+        return None
+
+    # Generate the score probability grid
+    lambda_home, mu_away, grid = predict_match_grid(
+        home_team, away_team
+    )
+
+    # Calculate home win, draw and away win probabilities
+    p_home, p_draw, p_away = calculate_1x2_probabilities(grid)
+
+    # Display prediction
+    print("\n" + "=" * 40)
+    print(f"Match Prediction: {home_team} vs {away_team}")
+    print("=" * 40)
+
+    print("\nExpected Goals:")
+    print(f"{home_team}: {lambda_home:.2f}")
+    print(f"{away_team}: {mu_away:.2f}")
+
+    print("\nOutcome Probabilities:")
+    print(f"{home_team} Win: {p_home:.2%}")
+    print(f"Draw:          {p_draw:.2%}")
+    print(f"{away_team} Win: {p_away:.2%}")
+
+    print("=" * 40)
+
+    # Return results for further use
+    return {
+        "home_team": home_team,
+        "away_team": away_team,
+        "home_win": p_home,
+        "draw": p_draw,
+        "away_win": p_away,
+        "home_expected_goals": lambda_home,
+        "away_expected_goals": mu_away
+    }
+
