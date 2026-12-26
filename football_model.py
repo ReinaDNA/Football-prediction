@@ -618,3 +618,368 @@ print("\nTotal:", home_win + draw + away_win)
 #     print("Grid dimensions:", grid.shape)
 #     print("Total probability:", total_probability)
 #     print("Missing probability:", 1 - total_probability)
+
+# ------------ beyond this line is validation part ---------------
+
+# Load 2026/27 Premier League validation dataset
+validation_df = pd.read_csv("validation_set.csv")
+
+# Select required columns
+validation_df = validation_df[
+    [
+        "Date",
+        "HomeTeam",
+        "AwayTeam",
+        "FTHG",
+        "FTAG",
+        "HS",
+        "AS",
+        "HST",
+        "AST"
+    ]
+].copy()
+
+# Convert dates
+validation_df["Date"] = pd.to_datetime(
+    validation_df["Date"],
+    dayfirst=True
+)
+
+# Sort chronologically
+validation_df = validation_df.sort_values(
+    "Date"
+).reset_index(drop=True)
+
+# Initialise validation ratings using training results
+
+validation_teams = sorted(
+    set(validation_df["HomeTeam"]).union(
+        set(validation_df["AwayTeam"])
+    )
+)
+
+validation_ratings = {}
+
+for team in validation_teams:
+
+    if team in ratings:
+        # Returning team: carry forward final training ratings
+        validation_ratings[team] = ratings[team].copy()
+
+    else:
+        # Newly promoted team: initialise at 1500
+        validation_ratings[team] = {
+            "attack": 1500.0,
+            "defence": 1500.0
+        }
+
+# # Display initial validation ratings
+# print("Initial Validation Ratings:")
+
+# for team, rating in validation_ratings.items():
+#     print(
+#         f"{team}: "
+#         f"Attack = {rating['attack']:.2f}, "
+#         f"Defence = {rating['defence']:.2f}"
+#     )
+
+# Sequential out-of-sample validation
+
+validation_predictions = []
+
+# Process matches by date to prevent same-day information leakage
+for match_date, daily_matches in validation_df.groupby("Date", sort=True):
+
+    daily_updates = []
+
+    for _, match in daily_matches.iterrows():
+
+        home_team = match["HomeTeam"]
+        away_team = match["AwayTeam"]
+
+        # 1. Retrieve pre-match ratings
+        home_attack = validation_ratings[home_team]["attack"]
+        home_defence = validation_ratings[home_team]["defence"]
+
+        away_attack = validation_ratings[away_team]["attack"]
+        away_defence = validation_ratings[away_team]["defence"]
+
+        # 2. Calculate expected goals using fitted MLE parameters
+        c0, c1, gamma, rho = result.x
+
+        lambda_home = np.exp(
+            c0 + c1 * (home_attack - away_defence) / 400 + gamma
+        )
+
+        mu_away = np.exp(
+            c0 + c1 * (away_attack - home_defence) / 400
+        )
+
+        # 3. Generate and normalise the 9x9 probability grid
+        grid = calculate_score_grid(
+            lambda_home,
+            mu_away,
+            rho,
+            g_max=8
+        )
+
+        grid = grid / np.sum(grid)
+
+        # 4. Calculate 1X2 probabilities
+        home_win, draw, away_win = (
+            calculate_1x2_probabilities(grid)
+        )
+
+        # 5. Record the actual match outcome
+        actual_home_goals = int(match["FTHG"])
+        actual_away_goals = int(match["FTAG"])
+
+        if actual_home_goals > actual_away_goals:
+            actual_result = "H"
+        elif actual_home_goals == actual_away_goals:
+            actual_result = "D"
+        else:
+            actual_result = "A"
+
+        # Store prediction before updating ratings
+        validation_predictions.append({
+            "Date": match_date,
+            "HomeTeam": home_team,
+            "AwayTeam": away_team,
+            "FTHG": actual_home_goals,
+            "FTAG": actual_away_goals,
+            "ActualResult": actual_result,
+            "HomeAttack": home_attack,
+            "HomeDefence": home_defence,
+            "AwayAttack": away_attack,
+            "AwayDefence": away_defence,
+            "LambdaHome": lambda_home,
+            "MuAway": mu_away,
+            "HomeWin": home_win,
+            "Draw": draw,
+            "AwayWin": away_win
+        })
+
+        # Calculate actual performances for Elo updates
+        home_perf = calculate_performance(
+            actual_home_goals,
+            match["HST"],
+            match["HS"]
+        )
+
+        away_perf = calculate_performance(
+            actual_away_goals,
+            match["AST"],
+            match["AS"]
+        )
+
+        # Calculate expected and actual performance shares
+        home_expected = expected_share(
+            home_attack, away_defence, home=True
+        )
+
+        away_expected = expected_share(
+            away_attack, home_defence, home=False
+        )
+
+        home_actual = actual_share(home_perf)
+        away_actual = actual_share(away_perf)
+
+        # Save updates for after all matches on this date
+        daily_updates.append({
+            "home_team": home_team,
+            "away_team": away_team,
+            "home_attack": home_attack,
+            "home_defence": home_defence,
+            "away_attack": away_attack,
+            "away_defence": away_defence,
+            "home_actual": home_actual,
+            "home_expected": home_expected,
+            "away_actual": away_actual,
+            "away_expected": away_expected
+        })
+
+    # 6. Update ratings only after all daily predictions are made
+    for update in daily_updates:
+
+        new_home_attack, new_away_defence = update_ratings(
+            update["home_attack"],
+            update["away_defence"],
+            update["home_actual"],
+            update["home_expected"]
+        )
+
+        new_away_attack, new_home_defence = update_ratings(
+            update["away_attack"],
+            update["home_defence"],
+            update["away_actual"],
+            update["away_expected"]
+        )
+
+        home_team = update["home_team"]
+        away_team = update["away_team"]
+
+        validation_ratings[home_team]["attack"] = new_home_attack
+        validation_ratings[away_team]["defence"] = new_away_defence
+
+        validation_ratings[away_team]["attack"] = new_away_attack
+        validation_ratings[home_team]["defence"] = new_home_defence
+
+
+# Convert predictions into a DataFrame
+validation_predictions = pd.DataFrame(validation_predictions)
+
+print("Total validated matches:", len(validation_predictions))
+print("\nFirst five predictions:")
+print(validation_predictions.head())
+
+def calculate_log_loss(actual, probabilities):
+
+    actual_indices = np.array([
+        {"A": 0, "D": 1, "H": 2}[result]
+        for result in actual
+    ])
+
+    probabilities = np.asarray(probabilities)
+
+    selected_probabilities = probabilities[
+        np.arange(len(actual_indices)),
+        actual_indices
+    ]
+
+    selected_probabilities = np.clip(
+        selected_probabilities, 1e-15, 1.0
+    )
+
+    return -np.mean(np.log(selected_probabilities))
+
+
+def calculate_brier_score(actual, probabilities):
+
+    actual_indices = np.array([
+        {"A": 0, "D": 1, "H": 2}[result]
+        for result in actual
+    ])
+
+    outcomes = np.eye(3)[actual_indices]
+
+    return np.mean(np.sum(
+        (probabilities - outcomes) ** 2,
+        axis=1
+    ))
+
+
+def calculate_rps(actual, probabilities):
+
+    actual_indices = np.array([
+        {"A": 0, "D": 1, "H": 2}[result]
+        for result in actual
+    ])
+
+    outcomes = np.eye(3)[actual_indices]
+
+    predicted_cumulative = np.cumsum(
+        probabilities, axis=1
+    )[:, :-1]
+
+    actual_cumulative = np.cumsum(
+        outcomes, axis=1
+    )[:, :-1]
+
+    return np.mean(np.sum(
+        (predicted_cumulative - actual_cumulative) ** 2,
+        axis=1
+    )) / 2
+
+# Prepare actual outcomes
+actual = validation_predictions["ActualResult"].to_numpy()
+
+# Prepare predicted probabilities
+probabilities = validation_predictions[
+    ["AwayWin", "Draw", "HomeWin"]
+].to_numpy()
+
+# Calculate validation metrics
+log_loss = calculate_log_loss(actual, probabilities)
+
+brier_score = calculate_brier_score(actual, probabilities)
+
+rps = calculate_rps(actual, probabilities)
+
+print("\nValidation Results")
+print("------------------------")
+print("Log-Loss:", log_loss)
+print("Brier Score:", brier_score)
+print("RPS:", rps)
+
+# Baseline values (from training data)
+# Derive training outcomes from actual goals
+
+training_results = np.where(
+    df["FTHG"] > df["FTAG"], "H",
+    np.where(df["FTHG"] == df["FTAG"], "D", "A")
+)
+
+# Calculate historical outcome frequencies
+baseline_rates = np.array([
+    np.mean(training_results == "A"),
+    np.mean(training_results == "D"),
+    np.mean(training_results == "H")
+])
+
+print("Historical Baseline Probabilities")
+print("Away Win:", baseline_rates[0])
+print("Draw:", baseline_rates[1])
+print("Home Win:", baseline_rates[2])
+print("Total:", np.sum(baseline_rates))
+
+# Generate baseline predictions for all validation matches
+
+baseline_predictions = np.tile(
+    baseline_rates,
+    (len(validation_predictions), 1)
+)
+
+print("\nBaseline prediction shape:", baseline_predictions.shape)
+
+# Calculate baseline metrics
+
+baseline_log_loss = calculate_log_loss(
+    actual,
+    baseline_predictions
+)
+
+baseline_brier = calculate_brier_score(
+    actual,
+    baseline_predictions
+)
+
+baseline_rps = calculate_rps(
+    actual,
+    baseline_predictions
+)
+
+print("\nBaseline Results")
+print("------------------------")
+print("Log-Loss:", baseline_log_loss)
+print("Brier Score:", baseline_brier)
+print("RPS:", baseline_rps)
+
+# Compare model against baseline
+
+comparison = pd.DataFrame({
+    "Metric": ["Log-Loss", "Brier Score", "RPS"],
+    "Our Model": [
+        log_loss,
+        brier_score,
+        rps
+    ],
+    "Baseline": [
+        baseline_log_loss,
+        baseline_brier,
+        baseline_rps
+    ]
+})
+
+print("\nModel vs Baseline")
+print(comparison.to_string(index=False))
